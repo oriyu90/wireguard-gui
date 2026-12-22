@@ -7,8 +7,8 @@ changes on `main` do not rebuild or replace an already published release.
 
 ## Where to get releases
 
-Use the project's [release list](https://github.com/JamilleJung/wireguard-gui/releases)
-or [latest release](https://github.com/JamilleJung/wireguard-gui/releases/latest).
+Use the project's [release list](https://github.com/oriyu90/wireguard-gui/releases)
+or [latest release](https://github.com/oriyu90/wireguard-gui/releases/latest).
 Release 1.10.0 uses the following artifact names; AppImage is optional:
 
 | Artifact | Purpose |
