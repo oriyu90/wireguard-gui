@@ -10,7 +10,7 @@ page says exactly what that buys you, and what it doesn't.
 | Question | Short answer |
 |---|---|
 | Found a vulnerability? | Report it **privately**: [GitHub private vulnerability reporting](https://github.com/JamilleJung/wireguard-gui/security/advisories/new) or **izeystudio@gmail.com**. Not a public issue. |
-| Which versions get fixes? | Only the latest release (**1.10.0**) and `main`. |
+| Which versions get fixes? | Only the latest release (**1.11.0**) and `main`. |
 | Does the GUI run as root? | No. It runs as you; only the small `wg-helper` runs as root, one fixed verb per run. |
 | What can the helper be asked to do? | A fixed set of verbs on validated tunnel names: no paths, no options, no shell. |
 | Who can use it without a password? | Whoever the sudoers grant or the polkit rule (`wireguard` group + active local session) allows. So can **any program running as that user**. They can read **every** tunnel key and manage **every** tunnel; this is not isolation between users. See [shared hosts](#-shared-and-multi-user-hosts). |
@@ -32,7 +32,7 @@ Leave out real private keys and production configs; the
 Coordinated disclosure is appreciated, and you'll be kept in the loop on the
 fix.
 
-Only the latest release (**1.10.0**) and `main` receive fixes. Running something
+Only the latest release (**1.11.0**) and `main` receive fixes. Running something
 older? Please upgrade before reporting.
 
 ## 🎯 Trust and scope

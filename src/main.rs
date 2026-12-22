@@ -237,6 +237,14 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         window: ui.as_weak(),
     };
     if let Ok(tray_handle) = tray.assume_sni_available(true).spawn() {
+        // ksni never calls watcher_online when the watcher was already
+        // present at startup (it only fires on an offline→online transition),
+        // so a successful spawn with no offline report during startup means
+        // the watcher is there: closing the window should hide to the tray.
+        if !state::TRAY_OFFLINE_SEEN.load(Ordering::Relaxed) {
+            state::TRAY_ONLINE.store(true, Ordering::Relaxed);
+            crate::logging::log("tray_online_at_startup", &[]);
+        }
         // Refresh the tray's tooltip/status periodically so it tracks live state.
         std::thread::spawn(move || {
             loop {

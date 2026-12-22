@@ -8,6 +8,7 @@ use std::time::{Duration, Instant};
 use slint::{ComponentHandle, Model};
 
 use crate::actions::{self, RepairDecision};
+use crate::backend::watchdog::{self, WatchdogPlanner};
 use crate::backend::{self, Detail, HealthTracker, KillSwitch};
 use crate::ops::{Outcome, TaskOutcome};
 use crate::state::{self, KILLSWITCH, LIVE, Live, REPAIR, SELECTED, TRAY_INFO, TRAY_TUNNELS};
@@ -16,10 +17,21 @@ use crate::{MainWindow, theme};
 
 /// Seconds between kill switch checks of every active tunnel.
 const KILLSWITCH_EVERY: u64 = 5;
+/// Seconds between watchdog evaluations of every active tunnel.
+const WATCHDOG_EVERY: u64 = 15;
 
 fn now() -> Duration {
     static ORIGIN: OnceLock<Instant> = OnceLock::new();
     ORIGIN.get_or_init(Instant::now).elapsed()
+}
+
+/// True when any peer's saved endpoint hostname now resolves to an IP other
+/// than the one the kernel is actually talking to (DDNS drift). DNS lookup
+/// failures are not drift.
+fn endpoint_changed(d: &Detail) -> bool {
+    d.peers
+        .iter()
+        .any(|p| watchdog::endpoint_mismatch(&p.saved_endpoint, &p.endpoint) == Some(true))
 }
 
 /// Start the background poller thread.
@@ -29,6 +41,8 @@ pub fn start_poller() {
         // a live throughput rate.
         let mut prev: Option<(String, u64, u64, Instant)> = None;
         let mut tracker = HealthTracker::new();
+        let mut planner = WatchdogPlanner::new();
+        let watchdog_on = watchdog::enabled();
         let mut tick = 0u64;
         loop {
             std::thread::sleep(Duration::from_secs(1));
@@ -69,6 +83,63 @@ pub fn start_poller() {
                 state::store_health(&d.name, health.clone());
             }
 
+            // Watchdog: every WATCHDOG_EVERY seconds, check every active
+            // tunnel for endpoint DNS drift and dead handshakes, restart
+            // when a restart can help, and probe configured targets.
+            let mut watchdog_note: Option<String> = None;
+            if watchdog_on && tick.is_multiple_of(WATCHDOG_EVERY) && !actives.is_empty() {
+                let cfg = watchdog::load_config();
+                let probe_ok = watchdog::probes_reachable(&cfg.probes);
+                for name in &actives {
+                    let (states, endpoint_changed) =
+                        match detail.as_ref().filter(|d| &d.name == name) {
+                            Some(d) => (health.clone(), endpoint_changed(d)),
+                            None => {
+                                let d = backend::get_detail(name);
+                                let states = tracker.observe(&d.name, d.active, &d.peers, now());
+                                state::store_health(&d.name, states.clone());
+                                (states, endpoint_changed(&d))
+                            }
+                        };
+                    let overall = backend::health::aggregate(true, &states);
+                    if let Some(reason) =
+                        planner.decide(name, true, overall, endpoint_changed, probe_ok, now())
+                    {
+                        crate::logging::log(
+                            "watchdog_restart",
+                            &[("tunnel", name), ("reason", reason.label())],
+                        );
+                        let down = backend::deactivate_verified(name);
+                        std::thread::sleep(Duration::from_secs(1));
+                        let up = backend::activate_verified(name);
+                        let outcome = if up.applied() {
+                            format!("Watchdog restarted {name} ({})", reason.label())
+                        } else {
+                            format!(
+                                "Watchdog tried to restart {name} ({}): {}",
+                                reason.label(),
+                                up.message
+                            )
+                        };
+                        let _ = down;
+                        crate::logging::log(
+                            "watchdog_restart_result",
+                            &[("tunnel", name), ("result", &outcome)],
+                        );
+                        watchdog_note = Some(outcome);
+                        break; // One restart per pass is enough.
+                    }
+                    if probe_ok == Some(false)
+                        && planner.probe_failures(name) >= watchdog::PROBE_FAILURES_TO_REPORT
+                    {
+                        watchdog_note = Some(format!(
+                            "Watchdog: probe targets unreachable ({} checks) — the handshake is OK; the probed host/service may be down",
+                            planner.probe_failures(name)
+                        ));
+                    }
+                }
+            }
+
             // Throughput for the selected tunnel from successive samples.
             let mut speed = String::new();
             match (name.as_ref(), detail.as_ref()) {
@@ -101,13 +172,16 @@ pub fn start_poller() {
             });
 
             // Tray tooltip summary.
-            let tray = if actives.is_empty() {
+            let mut tray = if actives.is_empty() {
                 "No active tunnel".to_string()
             } else if speed.is_empty() {
                 format!("Active: {}", actives.join(", "))
             } else {
                 format!("Active: {} · {}", actives.join(", "), speed)
             };
+            if let Some(note) = &watchdog_note {
+                tray = format!("{tray} · {note}");
+            }
             *TRAY_INFO.lock().unwrap() = theme::text(&tray);
 
             let mut slot = LIVE.lock().unwrap();
@@ -120,6 +194,7 @@ pub fn start_poller() {
                 actives,
                 speed,
                 killswitch,
+                watchdog_note,
             });
         }
     });
@@ -140,6 +215,9 @@ pub fn start_apply_timer(ui: &MainWindow) -> slint::Timer {
             };
             if let Some(statuses) = &live.killswitch {
                 apply_killswitch_statuses(&ui, statuses);
+            }
+            if let Some(note) = &live.watchdog_note {
+                set_status(&ui, note.clone());
             }
             // Live status only matters on the Tunnels tab. Skip the apply +
             // repaint on the Log/Backup tabs so the per-second redraw never

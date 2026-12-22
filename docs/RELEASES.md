@@ -1,6 +1,6 @@
 # 📦 Releases
 
-Current published release: **[1.10.0 — 2026-11-05](https://github.com/JamilleJung/wireguard-gui/releases/tag/v1.10.0)**.
+Current published release: **[1.11.0 — 2026-12-22]** (this fork; upstream release is [1.10.0](https://github.com/JamilleJung/wireguard-gui/releases/tag/v1.10.0)).
 This page describes current release packaging and selected historical changes.
 [CHANGELOG.md](../CHANGELOG.md) is the detailed version record. Documentation
 changes on `main` do not rebuild or replace an already published release.

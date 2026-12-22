@@ -78,7 +78,12 @@ pub struct Peer {
     pub public_key: String,
     pub preshared: bool,
     pub allowed_ips: String,
+    /// The live endpoint as reported by the kernel (usually an IP:port).
     pub endpoint: String,
+    /// The endpoint as saved in the config file (may be a hostname:port).
+    /// The watchdog compares a fresh DNS resolution of this against
+    /// `endpoint` to spot DDNS changes the kernel cannot see.
+    pub saved_endpoint: String,
     pub keepalive: String,
     pub latest_handshake: String,
     pub transfer: String,
@@ -196,6 +201,7 @@ fn live_peer(p: &LivePeer, now: u64) -> Peer {
         preshared: p.preshared,
         allowed_ips: p.allowed_ips.clone(),
         endpoint: p.endpoint.clone(),
+        saved_endpoint: String::new(),
         keepalive: p.keepalive.clone(),
         latest_handshake: fmt_handshake_at(p.latest_handshake, now),
         transfer: fmt_transfer(p.rx, p.tx),
@@ -219,6 +225,7 @@ pub(crate) fn merge_peers(
         match lp {
             Some(lp) => {
                 let mut peer = live_peer(lp, now);
+                peer.saved_endpoint = p.endpoint.clone();
                 if peer.endpoint.is_empty() {
                     peer.endpoint = p.endpoint;
                 }
@@ -229,6 +236,7 @@ pub(crate) fn merge_peers(
                 public_key: p.public_key,
                 preshared: !p.preshared_key.is_empty(),
                 allowed_ips: p.allowed_ips,
+                saved_endpoint: p.endpoint.clone(),
                 endpoint: p.endpoint,
                 keepalive: p.keepalive,
                 ..Default::default()
@@ -238,7 +246,9 @@ pub(crate) fn merge_peers(
     if let Some(dump) = live {
         for p in &dump.peers {
             if seen.insert(p.public_key.clone()) {
-                peers.push(live_peer(p, now));
+                let mut peer = live_peer(p, now);
+                peer.saved_endpoint = peer.endpoint.clone();
+                peers.push(peer);
             }
         }
     }

@@ -4,7 +4,7 @@ use std::sync::atomic::Ordering;
 
 use slint::ComponentHandle;
 
-use crate::state::{TRAY_INFO, TRAY_ONLINE, TRAY_TUNNELS};
+use crate::state::{TRAY_INFO, TRAY_OFFLINE_SEEN, TRAY_ONLINE, TRAY_TUNNELS};
 use crate::ui_bridge::{refresh_list, run_ui_task, set_status};
 use crate::{MainWindow, actions, theme};
 
@@ -30,10 +30,13 @@ impl ksni::Tray for Tray {
     }
     fn watcher_online(&self) {
         TRAY_ONLINE.store(true, Ordering::Relaxed);
+        crate::logging::log("tray_watcher_online", &[]);
     }
     fn watcher_offline(&self, _reason: ksni::OfflineReason) -> bool {
         // The SNI host went away — closing the window should now quit, not hide.
         TRAY_ONLINE.store(false, Ordering::Relaxed);
+        TRAY_OFFLINE_SEEN.store(true, Ordering::Relaxed);
+        crate::logging::log("tray_watcher_offline", &[]);
         true
     }
     fn tool_tip(&self) -> ksni::ToolTip {

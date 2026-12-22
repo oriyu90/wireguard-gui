@@ -26,6 +26,37 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   works for any program running as the granted user, and which setup fits
   which kind of host.
 
+## [1.11.0] - 2026-12-22
+
+This fork's release. Based on upstream 1.10.0; see `FORK.md` for what
+changed and what did not.
+
+### Added
+
+- **Watchdog self-healing** (`src/backend/watchdog.rs`): every 15 seconds the
+  live poller checks every active tunnel and restarts it — with backoff
+  (15/30/60/120/300 s, at most 5 consecutive attempts) — when a restart can
+  actually help:
+  - handshake stale/failed (peer not answering), and
+  - endpoint DNS drift (the saved hostname now resolves elsewhere than the
+    live endpoint) while the handshake is failing.
+  A healthy or idle tunnel is never restarted for drift alone, DNS lookup
+  failures never cause restarts, and NAT64 (`64:ff9b::/96`) forms of an IPv4
+  endpoint compare equal. Optional TCP reachability probes
+  (`~/.config/wireguard-gui/watchdog.conf`, `probe = host:port`, or
+  `WG_GUI_PROBE`) are reported after three consecutive failures but never
+  trigger a restart on their own. `WG_GUI_WATCHDOG=off` disables it.
+- **Endpoint DNS line in Diagnose**: reports when the saved hostname now
+  resolves to a different IP than the live endpoint (DDNS drift).
+
+### Fixed
+
+- **Close-to-tray on KDE**: ksni only calls `watcher_online` on an
+  offline→online transition, never when the watcher was already present at
+  startup, so `TRAY_ONLINE` stayed false and closing the window quit the
+  app instead of hiding it to the tray. Startup now marks the tray online
+  when registration succeeded without an offline report.
+
 ## [1.10.0] - 2026-11-05
 
 ### Security and networking

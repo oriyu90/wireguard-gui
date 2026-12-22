@@ -1,5 +1,5 @@
 Name:           wireguard-gui
-Version:        1.10.0
+Version:        1.11.0
 Release:        1%{?dist}
 Summary:        A native Linux GUI for managing WireGuard tunnels
 

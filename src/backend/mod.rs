@@ -6,6 +6,7 @@
 //! * [`verify`]: checking what a mutation really did.
 //! * [`backup`]: backups, exports and restore with rollback.
 //! * [`qr`]: QR-code import. [`diagnostics`]: the connection checklist.
+//! * [`watchdog`]: self-healing restarts (endpoint DNS drift, dead peer).
 
 pub mod backup;
 pub mod diagnostics;
@@ -15,6 +16,7 @@ pub mod helper;
 pub mod qr;
 pub mod status;
 pub mod verify;
+pub mod watchdog;
 
 use std::collections::HashSet;
 
