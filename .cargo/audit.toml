@@ -15,4 +15,7 @@ ignore = [
     "RUSTSEC-2026-0370", # zvariant: unmaintained
     "RUSTSEC-2026-0371", # zbus_names: unmaintained
     "RUSTSEC-2026-0372", # zvariant_derive: unmaintained
+    # Transitive timestamp formatting dependency; unmaintained upstream with
+    # no maintained release to upgrade to. Remove when dependents drop it.
+    "RUSTSEC-2026-0543", # chrono: unmaintained
 ]
