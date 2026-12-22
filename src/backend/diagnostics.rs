@@ -2,6 +2,7 @@
 
 use super::health::{self, Health};
 use super::status::{Detail, fmt_ago};
+use super::watchdog;
 use crate::doctor;
 
 fn diag_line(s: &mut String, mark: &str, label: &str, detail: &str) {
@@ -46,6 +47,10 @@ pub(crate) struct Findings {
     /// Per-peer health and handshake age.
     pub peers: Vec<(Health, Option<u64>)>,
     pub endpoint: Option<(String, Option<bool>)>,
+    /// `Some(true)`: the saved endpoint hostname now resolves elsewhere
+    /// than the live endpoint IP (DDNS drift). `Some(false)`: they match.
+    /// `None`: not applicable / could not be determined.
+    pub endpoint_mismatch: Option<bool>,
     pub dns_ok: bool,
 }
 
@@ -67,9 +72,14 @@ pub fn diagnose_report(name: &str, known: Option<Vec<Health>>) -> String {
             let reachable = if d.active { ping_host(&host) } else { None };
             (host, reachable)
         });
+    let endpoint_mismatch = d
+        .peers
+        .iter()
+        .find_map(|p| watchdog::endpoint_mismatch(&p.saved_endpoint, &p.endpoint));
     let findings = Findings {
         clock_synced: doctor::clock_synced(),
         active: d.active,
+        endpoint_mismatch,
         peers: states
             .into_iter()
             .zip(d.peers.iter().map(|p| p.handshake_age))
@@ -164,6 +174,26 @@ pub(crate) fn build_report(name: &str, f: &Findings) -> String {
         Some((_, None)) => diag_line(&mut s, "[?]", "Endpoint", "could not test the endpoint"),
         None => diag_line(&mut s, "[?]", "Endpoint", "no endpoint set in this config"),
     }
+    match f.endpoint_mismatch {
+        Some(true) => {
+            diag_line(
+                &mut s,
+                "[!]",
+                "Endpoint DNS",
+                "the saved hostname now resolves to a different IP than the live endpoint",
+            );
+            s.push_str(
+                "       -> the kernel resolved the name once at connect time; restart the tunnel to adopt the new address (the watchdog does this automatically)\n",
+            );
+        }
+        Some(false) => diag_line(
+            &mut s,
+            "[OK]",
+            "Endpoint DNS",
+            "live endpoint matches the saved hostname",
+        ),
+        None => {}
+    }
     if f.dns_ok {
         diag_line(&mut s, "[OK]", "DNS", "name resolution works");
     } else {
@@ -187,6 +217,7 @@ mod tests {
             active: true,
             peers,
             endpoint: Some(("vpn.example.com".into(), Some(true))),
+            endpoint_mismatch: None,
             dns_ok: true,
         }
     }
@@ -247,6 +278,21 @@ mod tests {
         );
         assert!(report.contains("peer 1: Healthy"), "{report}");
         assert!(report.contains("peer 2: No traffic"), "{report}");
+    }
+
+    #[test]
+    fn endpoint_dns_drift_is_reported_with_the_fix() {
+        let mut f = findings(Some(true), vec![(Health::ConnectionFailed, Some(900))]);
+        f.endpoint_mismatch = Some(true);
+        let report = build_report("wg0", &f);
+        assert!(report.contains("[!] Endpoint DNS"), "{report}");
+        assert!(report.contains("restart the tunnel"), "{report}");
+        f.endpoint_mismatch = Some(false);
+        let report = build_report("wg0", &f);
+        assert!(report.contains("[OK] Endpoint DNS"), "{report}");
+        f.endpoint_mismatch = None;
+        let report = build_report("wg0", &f);
+        assert!(!report.contains("Endpoint DNS"), "{report}");
     }
 
     #[test]

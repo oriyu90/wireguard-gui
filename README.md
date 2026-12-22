@@ -22,6 +22,11 @@ and every root operation behind one small, auditable Rust helper.
 
 <sub>The real app with fictional tunnels. The keys are as fake as a three-dollar bill — please don't try them.</sub>
 
+> **Fork notice:** this copy adds a self-healing watchdog (endpoint-DNS drift
+> detection with bounded auto-restart, reachability probes) and a
+> close-to-tray fix on KDE. See [`FORK.md`](FORK.md) for what changed, the
+> upstream attribution, and caveats (including the in-app updater).
+
 **[🚀 Install](#-install)** ·
 **[🖼️ Tour](#️-a-quick-tour)** ·
 **[🎮 Usage](#-usage)** ·
@@ -407,6 +412,40 @@ So an old handshake on a quiet tunnel isn't a funeral, it's a nap. 😴
 A warning banner appears only for the last two. The system clock is named as a
 *possible* cause only when handshakes are really failing and the clock isn't
 synced.
+
+### 🐕 Watchdog (this fork)
+
+An interface can be "up" while the tunnel is useless — packets leave, nothing
+comes back, and the UI used to have no way to tell. The watchdog checks every
+active tunnel every 15 seconds and restarts it (with backoff, at most 5 times
+in a row) when a restart can actually help:
+
+- **Endpoint DNS drift** — the kernel resolves a peer's hostname (often DDNS)
+  once at connect time and never again. When the name moves to a new IP and
+  the handshake is failing, the watchdog notices the mismatch against the
+  live endpoint and restarts the tunnel to adopt the new address. (Drift on
+  a healthy tunnel is left alone: the peer is demonstrably answering.)
+- **Dead handshake** — health is *Handshake stale* / *Connection failed*: the
+  restart re-resolves the endpoint and re-keys. A quiet, idle tunnel is never
+  restarted.
+- **Reachability probes** — optional `host:port` targets inside the tunnel
+  (e.g. a service you actually use). Three failed checks in a row are reported
+  in the status bar; they never trigger a restart on their own, because the
+  probed host may simply be down while the tunnel is fine.
+
+Configure probes in `~/.config/wireguard-gui/watchdog.conf`:
+
+```ini
+# one per line
+probe = 192.168.1.10:3000
+probe = 10.5.5.1:53
+```
+
+or with the `WG_GUI_PROBE=host:port,host:port` environment variable. Set
+`WG_GUI_WATCHDOG=off` to disable the watchdog entirely. Restarts and probe
+failures are written to the audit log (`WG_GUI_LOG`) as `watchdog_restart` /
+`watchdog_restart_result` events, and the **Diagnose** report now includes an
+*Endpoint DNS* line that calls out address drift explicitly.
 
 ## ✏️ Editing, backups and imports
 

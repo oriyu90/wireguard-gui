@@ -19,6 +19,14 @@ use crate::{AboutWindow, DiagWindow, EditWindow, HelpWindow, QrWindow, SetupWind
 /// rather than hide into a tray that will never appear.
 pub static TRAY_ONLINE: AtomicBool = AtomicBool::new(false);
 
+/// Set when ksni reports the SNI watcher offline (including during tray
+/// startup, when `assume_sni_available` registers against a missing
+/// watcher). ksni only calls `watcher_online` when a watcher *appears*
+/// after being offline — never when it was already there at startup — so
+/// `main` uses this to tell "watcher present all along" (registration
+/// succeeded silently) apart from "no watcher at startup".
+pub static TRAY_OFFLINE_SEEN: AtomicBool = AtomicBool::new(false);
+
 /// The currently-selected tunnel name, shared with the background poll thread
 /// so it can fetch live status off the UI thread (keeps the UI smooth).
 pub static SELECTED: Mutex<Option<String>> = Mutex::new(None);
@@ -36,6 +44,9 @@ pub struct Live {
     pub speed: String,
     /// Kill switch status of every active tunnel (checked every few seconds).
     pub killswitch: Option<Vec<(String, KillSwitch)>>,
+    /// One-shot watchdog note (auto-restart / unreachable probe), if this
+    /// tick produced one. Shown in the status bar once.
+    pub watchdog_note: Option<String>,
 }
 pub static LIVE: Mutex<Option<Live>> = Mutex::new(None);
 
