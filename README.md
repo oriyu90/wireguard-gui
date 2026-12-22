@@ -10,8 +10,8 @@ Tunnel list on the left, live Interface and Peer cards on the right, one click
 to connect. Plain `/etc/wireguard/*.conf` files, `wg` and `wg-quick` underneath,
 and every root operation behind one small, auditable Rust helper.
 
-[![CI](https://github.com/JamilleJung/wireguard-gui/actions/workflows/ci.yml/badge.svg)](https://github.com/JamilleJung/wireguard-gui/actions/workflows/ci.yml)
-[![Release](https://img.shields.io/github/v/release/JamilleJung/wireguard-gui?color=2ea44f&label=release)](https://github.com/JamilleJung/wireguard-gui/releases/latest)
+[![CI](https://github.com/oriyu90/wireguard-gui/actions/workflows/ci.yml/badge.svg)](https://github.com/oriyu90/wireguard-gui/actions/workflows/ci.yml)
+[![Release](https://img.shields.io/github/v/release/oriyu90/wireguard-gui?color=2ea44f&label=release)](https://github.com/oriyu90/wireguard-gui/releases/latest)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 ![Rust](https://img.shields.io/badge/built%20with-Rust%20%2B%20Slint-orange.svg)
 ![Platform: Linux](https://img.shields.io/badge/platform-Linux-success.svg)
@@ -40,8 +40,8 @@ and every root operation behind one small, auditable Rust helper.
 
 > [!TIP]
 > **TL;DR** — download the `.deb` or tarball from the
-> [latest release](https://github.com/JamilleJung/wireguard-gui/releases/latest),
-> or `git clone https://github.com/JamilleJung/wireguard-gui && cd wireguard-gui && ./install.sh`.
+> [latest release](https://github.com/oriyu90/wireguard-gui/releases/latest),
+> or `git clone https://github.com/oriyu90/wireguard-gui && cd wireguard-gui && ./install.sh`.
 > Then launch **WireGuard** from your app menu. 🔌
 
 Live in a terminal? ⌨️ The sibling
@@ -143,7 +143,7 @@ hiding what `wg` and `wg-quick` are doing.
 
 ## 📦 Install
 
-Grab the **[latest release](https://github.com/JamilleJung/wireguard-gui/releases/latest)**:
+Grab the **[latest release](https://github.com/oriyu90/wireguard-gui/releases/latest)**:
 
 | Download | For | `uname -m` |
 |---|---|---|
@@ -167,7 +167,7 @@ Grab the **[latest release](https://github.com/JamilleJung/wireguard-gui/release
 
 ```sh
 asset=wireguard-gui-1.10.0-x86_64-linux.tar.gz
-minisign -Vm SHA256SUMS -P RWSrokrj4nWGDhUf409+6yXuqPfF7WQuGtSk/PdsnTWKwfOpb3Hv4DxG
+minisign -Vm SHA256SUMS -P RWS5GAD6uEfopLEi6bMLUpVlAs6H0J/ntdo4gdaEiuvkAPfYSdN7WKtV
 awk -v file="$asset" '$2 == file { print; n++ } END { if (n != 1) exit 1 }' SHA256SUMS > selected.sha256 &&
 sha256sum --check --strict selected.sha256
 ```

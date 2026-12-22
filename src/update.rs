@@ -24,7 +24,7 @@ use std::fs;
 use std::path::{Path, PathBuf};
 use std::process::Command;
 
-const OWNER: &str = "JamilleJung";
+const OWNER: &str = "oriyu90";
 const REPO: &str = "wireguard-gui";
 const CURRENT: &str = env!("CARGO_PKG_VERSION");
 /// GitHub requires a User-Agent on API requests.

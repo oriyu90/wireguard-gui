@@ -29,16 +29,18 @@ See the `1.11.0` entry in [`CHANGELOG.md`](CHANGELOG.md) for details.
 
 - **Version numbering**: this fork releases as `1.11.0` on top of upstream
   `1.10.0`. Upstream and fork releases are not interchangeable.
-- **In-app updater**: `src/update.rs` still points at the upstream GitHub
-  repository (`JamilleJung/wireguard-gui`) and verifies downloads with the
-  upstream minisign key. Until the slug is repointed to a fork release
-  repository, fork builds should set `WG_NO_UPDATE_CHECK=1`, or expect the
-  updater to check upstream releases (signature verification will refuse
-  anything not signed by upstream, and a newer upstream release would be
-  offered as an update away from this fork).
-- **Badges/links in README.md** still reference the upstream repository
-  (CI, releases, support). Replace `JamilleJung/wireguard-gui` with this
-  fork's slug when publishing the fork under its own name.
+- **In-app updater**: `src/update.rs` points at this fork's repository
+  (`oriyu90/wireguard-gui`) and verifies downloads against the public key
+  committed in `minisign.pub` (compiled in via `include_str!`). Releases of
+  this fork must therefore be signed with the matching private key, held as
+  the `MINISIGN_KEY` secret in the repository's `release` environment.
+  That keypair replaces the upstream one in `minisign.pub` and in the
+  README verification snippet. Upstream-signed releases will (correctly)
+  fail verification in fork builds.
+- **Links**: release-facing links in `README.md` and `docs/RELEASES.md`
+  point at this fork; other upstream references (the terminal sibling,
+  historical changelog entries, support links) intentionally still name
+  the upstream project.
 
 ## Building and installing this fork
 
