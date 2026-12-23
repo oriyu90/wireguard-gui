@@ -134,6 +134,41 @@ pub fn load_show_advanced() -> bool {
     }
 }
 
+/// Path of the setup-wizard dismissal marker:
+/// $XDG_CONFIG_HOME (or ~/.config)/wireguard-gui/setup-dismissed.
+fn setup_state_path() -> Option<std::path::PathBuf> {
+    use std::path::PathBuf;
+    let base = std::env::var_os("XDG_CONFIG_HOME")
+        .map(PathBuf::from)
+        .or_else(|| std::env::var_os("HOME").map(|h| PathBuf::from(h).join(".config")))?;
+    Some(base.join("wireguard-gui").join("setup-dismissed"))
+}
+
+/// Pure decision behind [`setup_dismissed`], for testing.
+pub fn setup_suppressed_with(env_set: bool, file_exists: bool) -> bool {
+    env_set || file_exists
+}
+
+/// Whether the user has opted out of the first-run Setup wizard: either via
+/// `WG_NO_SETUP` or by skipping/closing it once (persisted marker, mirroring
+/// the updater's `no-update` opt-out in `update.rs`).
+pub fn setup_dismissed() -> bool {
+    setup_suppressed_with(
+        std::env::var_os("WG_NO_SETUP").is_some(),
+        setup_state_path().is_some_and(|p| p.exists()),
+    )
+}
+
+/// Persist the setup-wizard dismissal so it does not reappear every login.
+pub fn dismiss_setup() {
+    if let Some(p) = setup_state_path() {
+        if let Some(dir) = p.parent() {
+            let _ = std::fs::create_dir_all(dir);
+        }
+        let _ = std::fs::write(p, "");
+    }
+}
+
 /// Persist the disclosure state so a power user who expands it keeps it.
 pub fn save_show_advanced(expanded: bool) {
     if let Some(p) = mode_state_path() {
@@ -141,5 +176,18 @@ pub fn save_show_advanced(expanded: bool) {
             let _ = std::fs::create_dir_all(dir);
         }
         let _ = std::fs::write(p, if expanded { "expanded" } else { "collapsed" });
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::setup_suppressed_with;
+
+    #[test]
+    fn setup_wizard_suppression_needs_env_or_marker_file() {
+        assert!(!setup_suppressed_with(false, false));
+        assert!(setup_suppressed_with(true, false));
+        assert!(setup_suppressed_with(false, true));
+        assert!(setup_suppressed_with(true, true));
     }
 }

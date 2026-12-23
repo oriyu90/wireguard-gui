@@ -291,8 +291,10 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         std::thread::spawn(move || {
             let report = doctor::system_check();
             let _ = weak.upgrade_in_event_loop(move |ui| {
-                if !report.critical_ok() {
+                if !report.critical_ok() && !state::setup_dismissed() {
                     ui_bridge::windows::show_setup_wizard(&ui, report);
+                } else if !report.critical_ok() {
+                    crate::logging::log("setup_wizard_suppressed", &[]);
                 }
             });
         });

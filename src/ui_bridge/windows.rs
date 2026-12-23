@@ -326,6 +326,8 @@ pub fn show_setup_wizard(main: &MainWindow, report: doctor::Report) {
     {
         let weak = main.as_weak();
         win.window().on_close_requested(move || {
+            crate::state::dismiss_setup();
+            crate::logging::log("setup_dismissed", &[("via", "close")]);
             if let Some(main) = weak.upgrade() {
                 let _ = main.show();
             }
@@ -336,6 +338,8 @@ pub fn show_setup_wizard(main: &MainWindow, report: doctor::Report) {
         let mw = main.as_weak();
         let sw = win.as_weak();
         win.on_skip(move || {
+            crate::state::dismiss_setup();
+            crate::logging::log("setup_dismissed", &[("via", "skip")]);
             if let Some(s) = sw.upgrade() {
                 let _ = s.hide();
             }
